@@ -1,0 +1,909 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Recipe Roulette - What Should I Cook Today?</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap');
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Poppins', sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+            min-height: 100vh;
+        }
+        
+        .meal-card {
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        
+        .meal-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+        }
+        
+        .fade-in {
+            animation: fadeIn 0.5s ease-in;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        
+        .pulse {
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+        
+        .ingredient-list {
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        
+        /* Custom scrollbar */
+        .ingredient-list::-webkit-scrollbar {
+            width: 6px;
+        }
+        
+        .ingredient-list::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 10px;
+        }
+        
+        .ingredient-list::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 10px;
+        }
+        
+        .ingredient-list::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        
+        /* Filter panel styles */
+        .filter-panel {
+            transition: all 0.3s ease;
+            max-height: 0;
+            overflow: hidden;
+        }
+        
+        .filter-panel.open {
+            max-height: 500px;
+        }
+        
+        /* Toggle switch */
+        .toggle-checkbox:checked {
+            right: 0;
+            border-color: #f97316;
+        }
+        
+        .toggle-checkbox:checked + .toggle-label {
+            background-color: #f97316;
+        }
+        
+        /* Save button animation */
+        @keyframes heartBeat {
+            0% { transform: scale(1); }
+            25% { transform: scale(1.1); }
+            50% { transform: scale(1); }
+            75% { transform: scale(1.1); }
+            100% { transform: scale(1); }
+        }
+        
+        .heartbeat {
+            animation: heartBeat 0.5s;
+        }
+        
+        /* Difficulty badges */
+        .difficulty-badge {
+            font-size: 0.7rem;
+            padding: 0.2rem 0.5rem;
+            border-radius: 0.25rem;
+        }
+        
+        /* Loading skeleton */
+        .skeleton {
+            background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
+            background-size: 200% 100%;
+            animation: loading 1.5s infinite;
+            border-radius: 0.25rem;
+            min-height: 1rem;
+        }
+        
+        @keyframes loading {
+            0% { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
+        }
+        /* Profile image animation */
+@keyframes fadeInUp {
+    from {
+        opacity: 0;
+        transform: translateY(20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.rounded-full {
+    animation: fadeInUp 0.8s ease-out;
+}
+
+/* Form focus states */
+input:focus, textarea:focus {
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.1);
+}
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+    <!-- Header -->
+    <header class="bg-gradient-to-r from-orange-500 to-amber-500 text-white shadow-lg">
+        <div class="container mx-auto px-4 py-6">
+            <div class="flex flex-col md:flex-row justify-between items-center">
+                <div class="flex items-center mb-4 md:mb-0">
+                    <i class="fas fa-utensils text-3xl mr-3"></i>
+                    <h1 class="text-3xl font-bold">Recipe Roulette</h1>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <button id="saved-recipes-btn" class="bg-white/20 hover:bg-white/30 py-2 px-4 rounded-lg transition-all flex items-center">
+                        <i class="fas fa-bookmark mr-2"></i> Saved Recipes
+                        <span id="saved-count" class="bg-white text-orange-500 rounded-full w-5 h-5 flex items-center justify-center text-xs ml-2">0</span>
+                    </button>
+                    <button id="filter-toggle" class="bg-white/20 hover:bg-white/30 py-2 px-4 rounded-lg transition-all flex items-center">
+                        <i class="fas fa-filter mr-2"></i> Filters
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Filter Panel -->
+    <div id="filter-panel" class="filter-panel bg-white shadow-md">
+        <div class="container mx-auto px-4 py-6">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div>
+                    <h3 class="font-semibold mb-2">Category</h3>
+                    <select id="category-filter" class="w-full p-2 border border-gray-300 rounded">
+                        <option value="">All Categories</option>
+                        <!-- Categories will be populated by JavaScript -->
+                    </select>
+                </div>
+                <div>
+                    <h3 class="font-semibold mb-2">Cuisine</h3>
+                    <select id="area-filter" class="w-full p-2 border border-gray-300 rounded">
+                        <option value="">All Cuisines</option>
+                        <!-- Areas will be populated by JavaScript -->
+                    </select>
+                </div>
+                <div>
+                    <h3 class="font-semibold mb-2">Ingredients</h3>
+                    <div class="flex">
+                        <input type="text" id="ingredient-search" placeholder="Search ingredients..." class="flex-grow p-2 border border-gray-300 rounded-l">
+                        <button id="ingredient-search-btn" class="bg-orange-500 text-white px-4 rounded-r">
+                            <i class="fas fa-search"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <div class="mt-4 flex items-center justify-between">
+                <div class="flex items-center">
+                    <span class="mr-2">Vegetarian Only</span>
+                    <div class="relative inline-block w-10 mr-2 align-middle select-none">
+                        <input type="checkbox" id="vegetarian-toggle" class="toggle-checkbox absolute block w-6 h-6 rounded-full bg-white border-4 appearance-none cursor-pointer"/>
+                        <label for="vegetarian-toggle" class="toggle-label block overflow-hidden h-6 rounded-full bg-gray-300 cursor-pointer"></label>
+                    </div>
+                </div>
+                <button id="apply-filters" class="bg-orange-500 hover:bg-orange-600 text-white font-bold py-2 px-6 rounded">
+                    Apply Filters
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <main class="flex-grow container mx-auto px-4 py-8">
+        <!-- Hero Section -->
+       <!-- Hero Section -->
+<section class="text-center mb-8">
+    <h2 class="text-4xl font-bold text-gray-800 mb-4">What should I cook today?</h2>
+    <p class="text-lg text-gray-600 max-w-2xl mx-auto mb-8">
+        Stop wondering and start cooking! Get a random recipe suggestion instantly.
+    </p>
+    <button id="randomize-btn" class="bg-orange-500 hover:bg-orange-600 text-white font-bold py-4 px-8 rounded-full text-lg shadow-lg transition-all duration-300 flex items-center justify-center mx-auto pulse">
+        <i class="fas fa-random mr-2"></i> Give me another recipe!
+    </button>
+</section>
+
+        <!-- Recipe Display Area -->
+        <section class="max-w-4xl mx-auto">
+            <div id="meal-container" class="bg-white rounded-2xl shadow-xl overflow-hidden meal-card">
+                <!-- Recipe content will be loaded here -->
+                <div class="p-8 flex items-center justify-center h-96">
+                    <div class="text-center">
+                        <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-orange-500 mx-auto mb-4"></div>
+                        <p class="text-gray-600">Finding your perfect recipe...</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="flex justify-center mt-6 space-x-4">
+                <button id="save-recipe" class="bg-gray-200 hover:bg-gray-300 text-gray-800 font-medium py-2 px-4 rounded-lg transition-all flex items-center">
+                    <i class="far fa-bookmark mr-2"></i> Save Recipe
+                </button>
+                <button id="share-recipe" class="bg-gray-200 hover:bg-gray-300 text-gray-800 font-medium py-2 px-4 rounded-lg transition-all flex items-center">
+                    <i class="fas fa-share-alt mr-2"></i> Share
+                </button>
+            </div>
+
+            <!-- Recipe Counter -->
+            <div class="mt-6 text-center">
+                <p class="text-gray-700">
+                    <span id="recipe-counter" class="font-bold text-orange-500">0</span> recipes generated today!
+                </p>
+            </div>
+        </section>
+
+        <!-- Similar Recipes Section -->
+        <section id="similar-recipes" class="mt-12 hidden">
+            <h2 class="text-2xl font-bold text-gray-800 mb-6 text-center">You might also like</h2>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6" id="similar-recipes-container">
+                <!-- Similar recipes will be loaded here -->
+            </div>
+        </section>
+    </main>
+
+    <!-- How it works section -->
+    <section class="bg-gray-100 py-12 mt-12">
+        <div class="container mx-auto px-4">
+            <h2 class="text-3xl font-bold text-center text-gray-800 mb-8">How It Works</h2>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                <div class="bg-white p-6 rounded-lg shadow text-center">
+                    <div class="w-16 h-16 bg-orange-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <i class="fas fa-random text-orange-500 text-2xl"></i>
+                    </div>
+                    <h3 class="text-xl font-semibold mb-2">1. Randomize</h3>
+                    <p class="text-gray-600">Click the button to get a random recipe suggestion.</p>
+                </div>
+                <div class="bg-white p-6 rounded-lg shadow text-center">
+                    <div class="w-16 h-16 bg-orange-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <i class="fas fa-book-open text-orange-500 text-2xl"></i>
+                    </div>
+                    <h3 class="text-xl font-semibold mb-2">2. Discover</h3>
+                    <p class="text-gray-600">View ingredients and instructions for your selected dish.</p>
+                </div>
+                <div class="bg-white p-6 rounded-lg shadow text-center">
+                    <div class="w-16 h-16 bg-orange-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <i class="fas fa-utensils text-orange-500 text-2xl"></i>
+                    </div>
+                    <h3 class="text-xl font-semibold mb-2">3. Cook</h3>
+                    <p class="text-gray-600">Prepare your meal and enjoy something new!</p>
+                </div>
+            </div>
+        </div>
+    </section>
+    <!-- Contact Form Section -->
+<!-- Contact Section -->
+<section id="contact" class="py-16 bg-gray-50">
+    <div class="container mx-auto px-4">
+        <h2 class="text-3xl font-bold text-center text-gray-800 mb-4">Get in Touch</h2>
+        <p class="text-lg text-gray-600 text-center max-w-2xl mx-auto mb-12">
+            Have a question or want to work together? Feel free to contact me!
+        </p>
+        
+        <div class="flex flex-col lg:flex-row gap-10 max-w-5xl mx-auto">
+            <!-- Left Column: Profile and Contact Info -->
+            <div class="lg:w-2/5">
+                <div class="bg-white rounded-xl shadow-md p-8 h-full">
+                    <!-- Profile Image -->
+                    <div class="flex justify-center mb-6">
+                        <div class="w-40 h-40 rounded-full overflow-hidden border-4 border-white shadow-lg">
+                            <img src="me.jpg" alt="Your Name" class="w-full h-full object-cover">
+                        </div>
+                    </div>
+                    
+                    <h3 class="text-xl font-semibold text-center text-gray-800 mb-2">Joven Andrei Lagahit</h3>
+                    <p class="text-gray-600 text-center mb-6">Web Developer</p>
+                    
+                    <div class="space-y-4">
+                        <div class="contact-item flex items-start">
+                            <div class="contact-icon bg-orange-100 w-10 h-10 rounded-full flex items-center justify-center mr-4 flex-shrink-0">
+                                <i class="fas fa-phone text-orange-500"></i>
+                            </div>
+                            <div class="contact-text">
+                                <h4 class="font-medium text-gray-700">Phone</h4>
+                                <a href="tel:+639670829620" class="text-gray-600 hover:text-orange-500 transition-colors">+63 967 082 9620</a>
+                            </div>
+                        </div>
+                        
+                        <div class="contact-item flex items-start">
+                            <div class="contact-icon bg-orange-100 w-10 h-10 rounded-full flex items-center justify-center mr-4 flex-shrink-0">
+                                <i class="fas fa-envelope text-orange-500"></i>
+                            </div>
+                            <div class="contact-text">
+                                <h4 class="font-medium text-gray-700">Email</h4>
+                                <a href="mailto:jovenandrei0324@gmail.com" class="text-gray-600 hover:text-orange-500 transition-colors">jovenandrei0324@gmail.com</a>
+                            </div>
+                        </div>
+                        
+                        <div class="contact-item flex items-start">
+                            <div class="contact-icon bg-orange-100 w-10 h-10 rounded-full flex items-center justify-center mr-4 flex-shrink-0">
+                                <i class="fas fa-map-marker-alt text-orange-500"></i>
+                            </div>
+                            <div class="contact-text">
+                                <h4 class="font-medium text-gray-700">Location</h4>
+                                <p class="text-gray-600">Caimito St., Cembo, Taguig City, Philippines</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="contact-social flex justify-center space-x-4 mt-8 pt-6 border-t border-gray-100">
+                        <a href="https://github.com/Antrax-Inhaler" target="_blank" class="bg-gray-100 w-10 h-10 rounded-full flex items-center justify-center text-gray-700 hover:bg-orange-500 hover:text-white transition-colors">
+                            <i class="fab fa-github"></i>
+                        </a>
+                        <a href="https://www.linkedin.com/in/lagahit-joven-andrei-879a8b381" target="_blank" class="bg-gray-100 w-10 h-10 rounded-full flex items-center justify-center text-gray-700 hover:bg-orange-500 hover:text-white transition-colors">
+                            <i class="fab fa-linkedin-in"></i>
+                        </a>
+                        <a href="https://web.facebook.com/joven.andrei.lagahit" target="_blank" class="bg-gray-100 w-10 h-10 rounded-full flex items-center justify-center text-gray-700 hover:bg-orange-500 hover:text-white transition-colors">
+                            <i class="fab fa-facebook-f"></i>
+                        </a>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Right Column: Contact Form -->
+            <div class="lg:w-3/5">
+                <div class="bg-white rounded-xl shadow-md p-8 h-full">
+                    <h3 class="text-xl font-semibold text-gray-800 mb-6">Send me a message</h3>
+                    <form action="https://formspree.io/f/xwpqderr" method="POST">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                            <div>
+                                <label for="name" class="block text-gray-700 font-medium mb-2">Name</label>
+                                <input type="text" id="name" name="name" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent transition-colors" required>
+                            </div>
+                            <div>
+                                <label for="email" class="block text-gray-700 font-medium mb-2">Email</label>
+                                <input type="email" id="email" name="email" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent transition-colors" required>
+                            </div>
+                        </div>
+                        
+                        <div class="mb-6">
+                            <label for="subject" class="block text-gray-700 font-medium mb-2">Subject</label>
+                            <input type="text" id="subject" name="subject" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent transition-colors" required>
+                        </div>
+                        
+                        <div class="mb-6">
+                            <label for="message" class="block text-gray-700 font-medium mb-2">Message</label>
+                            <textarea id="message" name="message" rows="5" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent transition-colors" required></textarea>
+                        </div>
+                        
+                        <button type="submit" class="w-full bg-orange-500 hover:bg-orange-600 text-white font-medium py-3 px-4 rounded-lg transition-colors shadow-md hover:shadow-lg">
+                            Send Message
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+    <!-- Saved Recipes Modal -->
+    <div id="saved-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
+        <div class="bg-white rounded-lg shadow-xl w-11/12 md:w-3/4 lg:w-2/3 max-h-screen overflow-hidden">
+            <div class="p-6 border-b">
+                <h2 class="text-2xl font-bold">Your Saved Recipes</h2>
+            </div>
+            <div class="p-6 overflow-y-auto max-h-96">
+                <div id="saved-recipes-container" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <!-- Saved recipes will be loaded here -->
+                </div>
+                <div id="no-saved-recipes" class="text-center py-8 hidden">
+                    <i class="fas fa-bookmark text-4xl text-gray-300 mb-4"></i>
+                    <p class="text-gray-500">You haven't saved any recipes yet.</p>
+                </div>
+            </div>
+            <div class="p-6 border-t flex justify-end">
+                <button id="close-modal" class="bg-gray-300 hover:bg-gray-400 text-gray-800 font-bold py-2 px-4 rounded">
+                    Close
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+<footer class="bg-gray-800 text-white py-8 mt-12">
+    <div class="container mx-auto px-4 text-center">
+        <p>© 2023 Recipe Roulette. All recipes provided by <a href="https://www.themealdb.com/" class="text-orange-300 hover:text-orange-400 underline">TheMealDB</a>.</p>
+        <p class="mt-2 text-gray-400">Never wonder "what should I cook today?" again!</p>
+        <p class="mt-4">
+            <a href="https://antrax-inhaler.github.io/portfolio/" target="_blank" class="text-orange-300 hover:text-orange-400 underline">Visit My Portfolio</a>
+        </p>
+    </div>
+</footer>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const mealContainer = document.getElementById('meal-container');
+            const randomizeBtn = document.getElementById('randomize-btn');
+            const recipeCounter = document.getElementById('recipe-counter');
+            const filterToggle = document.getElementById('filter-toggle');
+            const filterPanel = document.getElementById('filter-panel');
+            const categoryFilter = document.getElementById('category-filter');
+            const areaFilter = document.getElementById('area-filter');
+            const vegetarianToggle = document.getElementById('vegetarian-toggle');
+            const applyFilters = document.getElementById('apply-filters');
+            const saveRecipeBtn = document.getElementById('save-recipe');
+            const shareRecipeBtn = document.getElementById('share-recipe');
+            const savedRecipesBtn = document.getElementById('saved-recipes-btn');
+            const savedModal = document.getElementById('saved-modal');
+            const closeModal = document.getElementById('close-modal');
+            const savedRecipesContainer = document.getElementById('saved-recipes-container');
+            const noSavedRecipes = document.getElementById('no-saved-recipes');
+            const savedCount = document.getElementById('saved-count');
+            const ingredientSearch = document.getElementById('ingredient-search');
+            const ingredientSearchBtn = document.getElementById('ingredient-search-btn');
+            const similarRecipesSection = document.getElementById('similar-recipes');
+            const similarRecipesContainer = document.getElementById('similar-recipes-container');
+            
+            // Initialize counter from localStorage or set to 0
+            let counter = localStorage.getItem('recipeCounter') || 0;
+            recipeCounter.textContent = counter;
+            
+            // Initialize saved recipes
+            let savedRecipes = JSON.parse(localStorage.getItem('savedRecipes')) || [];
+            updateSavedCount();
+            
+            // Current meal
+            let currentMeal = null;
+            
+            // Fetch categories and areas for filters
+            fetchCategories();
+            fetchAreas();
+            
+            // Fetch random meal immediately on page load
+            fetchRandomMeal();
+            
+            // Toggle filter panel
+            filterToggle.addEventListener('click', () => {
+                filterPanel.classList.toggle('open');
+            });
+            
+            // Apply filters
+            applyFilters.addEventListener('click', () => {
+                fetchRandomMeal();
+            });
+            
+            // Add event listener to the randomize button
+            randomizeBtn.addEventListener('click', fetchRandomMeal);
+            
+            // Save recipe
+            saveRecipeBtn.addEventListener('click', () => {
+                if (currentMeal) {
+                    // Check if already saved
+                    const isAlreadySaved = savedRecipes.some(recipe => recipe.idMeal === currentMeal.idMeal);
+                    
+                    if (!isAlreadySaved) {
+                        savedRecipes.push(currentMeal);
+                        localStorage.setItem('savedRecipes', JSON.stringify(savedRecipes));
+                        updateSavedCount();
+                        
+                        // Add animation to button
+                        saveRecipeBtn.innerHTML = '<i class="fas fa-bookmark mr-2"></i> Saved!';
+                        saveRecipeBtn.classList.add('heartbeat');
+                        setTimeout(() => {
+                            saveRecipeBtn.innerHTML = '<i class="far fa-bookmark mr-2"></i> Save Recipe';
+                            saveRecipeBtn.classList.remove('heartbeat');
+                        }, 1000);
+                    } else {
+                        // Remove from saved
+                        savedRecipes = savedRecipes.filter(recipe => recipe.idMeal !== currentMeal.idMeal);
+                        localStorage.setItem('savedRecipes', JSON.stringify(savedRecipes));
+                        updateSavedCount();
+                        
+                        saveRecipeBtn.innerHTML = '<i class="far fa-bookmark mr-2"></i> Save Recipe';
+                    }
+                }
+            });
+            
+            // Share recipe
+            shareRecipeBtn.addEventListener('click', () => {
+                if (currentMeal) {
+                    if (navigator.share) {
+                        navigator.share({
+                            title: currentMeal.strMeal,
+                            text: `Check out this recipe for ${currentMeal.strMeal} on Recipe Roulette!`,
+                            url: window.location.href
+                        })
+                        .catch(error => {
+                            console.log('Error sharing:', error);
+                        });
+                    } else {
+                        // Fallback for browsers that don't support Web Share API
+                        alert('Share this recipe: ' + currentMeal.strMeal);
+                    }
+                }
+            });
+            
+            // Show saved recipes
+            savedRecipesBtn.addEventListener('click', () => {
+                displaySavedRecipes();
+                savedModal.classList.remove('hidden');
+            });
+            
+            // Close modal
+            closeModal.addEventListener('click', () => {
+                savedModal.classList.add('hidden');
+            });
+            
+            // Search by ingredient
+            ingredientSearchBtn.addEventListener('click', () => {
+                fetchRandomMeal();
+            });
+            
+            // Function to update saved count
+            function updateSavedCount() {
+                savedCount.textContent = savedRecipes.length;
+            }
+            
+            // Function to fetch categories
+            function fetchCategories() {
+                fetch('https://www.themealdb.com/api/json/v1/1/list.php?c=list')
+                    .then(response => response.json())
+                    .then(data => {
+                        data.meals.forEach(category => {
+                            const option = document.createElement('option');
+                            option.value = category.strCategory;
+                            option.textContent = category.strCategory;
+                            categoryFilter.appendChild(option);
+                        });
+                    })
+                    .catch(error => console.error('Error fetching categories:', error));
+            }
+            
+            // Function to fetch areas
+            function fetchAreas() {
+                fetch('https://www.themealdb.com/api/json/v1/1/list.php?a=list')
+                    .then(response => response.json())
+                    .then(data => {
+                        data.meals.forEach(area => {
+                            const option = document.createElement('option');
+                            option.value = area.strArea;
+                            option.textContent = area.strArea;
+                            areaFilter.appendChild(option);
+                        });
+                    })
+                    .catch(error => console.error('Error fetching areas:', error));
+            }
+            
+            // Function to fetch a random meal from TheMealDB API
+            function fetchRandomMeal() {
+                // Show loading state
+                mealContainer.innerHTML = `
+                    <div class="p-8 flex items-center justify-center h-96">
+                        <div class="text-center">
+                            <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-orange-500 mx-auto mb-4"></div>
+                            <p class="text-gray-600">Finding your perfect recipe...</p>
+                        </div>
+                    </div>
+                `;
+                
+                // Build API URL based on filters
+                let apiUrl = 'https://www.themealdb.com/api/json/v1/1/random.php';
+                
+                // Check if we have any filters
+                const category = categoryFilter.value;
+                const area = areaFilter.value;
+                const ingredient = ingredientSearch.value;
+                const isVegetarian = vegetarianToggle.checked;
+                
+                if (category || area || ingredient || isVegetarian) {
+                    // First search by filters, then get a random result
+                    let filterUrl = 'https://www.themealdb.com/api/json/v1/1/filter.php?';
+                    
+                    if (category) filterUrl += `c=${category}`;
+                    if (area) filterUrl += `${category ? '&' : ''}a=${area}`;
+                    if (ingredient) filterUrl += `${category || area ? '&' : ''}i=${ingredient}`;
+                    
+                    fetch(filterUrl)
+                        .then(response => response.json())
+                        .then(data => {
+                            if (data.meals && data.meals.length > 0) {
+                                // Filter vegetarian meals if needed
+                                let filteredMeals = data.meals;
+                                if (isVegetarian) {
+                                    // This is a simplified approach - in a real app you'd need a better way to identify vegetarian meals
+                                    filteredMeals = filteredMeals.filter(meal => 
+                                        !meal.strMeal.toLowerCase().includes('chicken') &&
+                                        !meal.strMeal.toLowerCase().includes('beef') &&
+                                        !meal.strMeal.toLowerCase().includes('pork') &&
+                                        !meal.strMeal.toLowerCase().includes('fish') &&
+                                        !meal.strMeal.toLowerCase().includes('meat') &&
+                                        !meal.strMeal.toLowerCase().includes('lamb')
+                                    );
+                                }
+                                
+                                if (filteredMeals.length > 0) {
+                                    // Select a random meal from the filtered results
+                                    const randomIndex = Math.floor(Math.random() * filteredMeals.length);
+                                    const mealId = filteredMeals[randomIndex].idMeal;
+                                    
+                                    // Fetch the full meal details
+                                    fetch(`https://www.themealdb.com/api/json/v1/1/lookup.php?i=${mealId}`)
+                                        .then(response => response.json())
+                                        .then(data => {
+                                            displayMeal(data.meals[0]);
+                                            // Increment and update counter
+                                            counter++;
+                                            localStorage.setItem('recipeCounter', counter);
+                                            recipeCounter.textContent = counter;
+                                            
+                                            // Fetch similar recipes
+                                            fetchSimilarRecipes(data.meals[0]);
+                                        })
+                                        .catch(error => handleError(error));
+                                } else {
+                                    mealContainer.innerHTML = `
+                                        <div class="p-8 text-center">
+                                            <i class="fas fa-exclamation-triangle text-4xl text-orange-500 mb-4"></i>
+                                            <h3 class="text-xl font-semibold mb-2">No recipes found</h3>
+                                            <p class="text-gray-600">Try adjusting your filters.</p>
+                                        </div>
+                                    `;
+                                    similarRecipesSection.classList.add('hidden');
+                                }
+                            } else {
+                                mealContainer.innerHTML = `
+                                    <div class="p-8 text-center">
+                                        <i class="fas fa-exclamation-triangle text-4xl text-orange-500 mb-4"></i>
+                                        <h3 class="text-xl font-semibold mb-2">No recipes found</h3>
+                                        <p class="text-gray-600">Try adjusting your filters.</p>
+                                    </div>
+                                `;
+                                similarRecipesSection.classList.add('hidden');
+                            }
+                        })
+                        .catch(error => handleError(error));
+                } else {
+                    // No filters, just get a random meal
+                    fetch(apiUrl)
+                        .then(response => response.json())
+                        .then(data => {
+                            displayMeal(data.meals[0]);
+                            // Increment and update counter
+                            counter++;
+                            localStorage.setItem('recipeCounter', counter);
+                            recipeCounter.textContent = counter;
+                            
+                            // Fetch similar recipes
+                            fetchSimilarRecipes(data.meals[0]);
+                        })
+                        .catch(error => handleError(error));
+                }
+            }
+            
+            // Function to display the meal in the container
+            function displayMeal(meal) {
+                currentMeal = meal;
+                
+                // Check if meal is saved
+                const isSaved = savedRecipes.some(recipe => recipe.idMeal === meal.idMeal);
+                
+                // Get ingredients and measurements
+                let ingredients = '';
+                for (let i = 1; i <= 20; i++) {
+                    if (meal[`strIngredient${i}`]) {
+                        ingredients += `
+                            <li class="flex items-center py-2 border-b border-gray-100">
+                                <span class="bg-orange-500 text-white rounded-full w-6 h-6 flex items-center justify-center mr-3">${i}</span>
+                                ${meal[`strIngredient${i}`]} - ${meal[`strMeasure${i}`]}
+                            </li>
+                        `;
+                    }
+                }
+                
+                // Estimate difficulty based on instructions length
+                const instructionLength = meal.strInstructions.length;
+                let difficulty = 'Easy';
+                if (instructionLength > 1500) difficulty = 'Hard';
+                else if (instructionLength > 1000) difficulty = 'Medium';
+                
+                // Create meal HTML
+                const mealHTML = `
+                    <div class="fade-in">
+                        <div class="md:flex">
+                            <div class="md:w-2/5">
+                                <img src="${meal.strMealThumb}" alt="${meal.strMeal}" class="w-full h-64 md:h-full object-cover">
+                            </div>
+                            <div class="p-6 md:w-3/5">
+                                <div class="flex justify-between items-start mb-4">
+                                    <h2 class="text-2xl font-bold text-gray-800">${meal.strMeal}</h2>
+                                    <span class="bg-orange-100 text-orange-800 text-xs font-semibold px-2.5 py-0.5 rounded">${meal.strArea}</span>
+                                </div>
+                                
+                                <div class="mb-4 flex flex-wrap items-center">
+                                    <span class="bg-gray-100 text-gray-800 text-xs font-medium px-2.5 py-0.5 rounded">${meal.strCategory}</span>
+                                    <span class="difficulty-badge ${difficulty === 'Easy' ? 'bg-green-100 text-green-800' : difficulty === 'Medium' ? 'bg-yellow-100 text-yellow-800' : 'bg-red-100 text-red-800'} ml-2">${difficulty}</span>
+                                    ${meal.strTags ? meal.strTags.split(',').map(tag => `
+                                        <span class="bg-gray-100 text-gray-800 text-xs font-medium px-2.5 py-0.5 rounded ml-2">${tag}</span>
+                                    `).join('') : ''}
+                                </div>
+                                
+                                <h3 class="text-lg font-semibold mb-2 text-gray-700">Ingredients:</h3>
+                                <ul class="ingredient-list mb-6">
+                                    ${ingredients}
+                                </ul>
+                                
+                                <h3 class="text-lg font-semibold mb-2 text-gray-700">Instructions:</h3>
+                                <p class="text-gray-600 mb-6">${meal.strInstructions}</p>
+                                
+                                ${meal.strYoutube ? `
+                                    <div class="mt-4">
+                                        <a href="${meal.strYoutube}" target="_blank" class="inline-flex items-center px-4 py-2 bg-red-500 hover:bg-red-600 text-white rounded-lg">
+                                            <i class="fab fa-youtube mr-2"></i> Watch on YouTube
+                                        </a>
+                                    </div>
+                                ` : ''}
+                            </div>
+                        </div>
+                    </div>
+                `;
+                
+                // Add to container with fade-in effect
+                mealContainer.innerHTML = mealHTML;
+                
+                // Update save button
+                if (isSaved) {
+                    saveRecipeBtn.innerHTML = '<i class="fas fa-bookmark mr-2"></i> Saved';
+                } else {
+                    saveRecipeBtn.innerHTML = '<i class="far fa-bookmark mr-2"></i> Save Recipe';
+                }
+            }
+            
+            // Function to display saved recipes
+            function displaySavedRecipes() {
+                if (savedRecipes.length === 0) {
+                    noSavedRecipes.classList.remove('hidden');
+                    savedRecipesContainer.innerHTML = '';
+                } else {
+                    noSavedRecipes.classList.add('hidden');
+                    savedRecipesContainer.innerHTML = '';
+                    
+                    savedRecipes.forEach(meal => {
+                        const mealCard = document.createElement('div');
+                        mealCard.className = 'bg-white rounded-lg shadow-md overflow-hidden';
+                        mealCard.innerHTML = `
+                            <img src="${meal.strMealThumb}" alt="${meal.strMeal}" class="w-full h-40 object-cover">
+                            <div class="p-4">
+                                <h3 class="font-semibold text-lg mb-2">${meal.strMeal}</h3>
+                                <p class="text-gray-600 text-sm mb-4">${meal.strArea} • ${meal.strCategory}</p>
+                                <button class="view-saved-recipe bg-orange-500 hover:bg-orange-600 text-white py-2 px-4 rounded w-full" data-id="${meal.idMeal}">
+                                    View Recipe
+                                </button>
+                            </div>
+                        `;
+                        savedRecipesContainer.appendChild(mealCard);
+                    });
+                    
+                    // Add event listeners to view buttons
+                    document.querySelectorAll('.view-saved-recipe').forEach(button => {
+                        button.addEventListener('click', (e) => {
+                            const mealId = e.target.getAttribute('data-id');
+                            const meal = savedRecipes.find(recipe => recipe.idMeal === mealId);
+                            if (meal) {
+                                displayMeal(meal);
+                                savedModal.classList.add('hidden');
+                                // Scroll to top
+                                window.scrollTo({ top: 0, behavior: 'smooth' });
+                            }
+                        });
+                    });
+                }
+            }
+            
+            // Function to fetch similar recipes
+            function fetchSimilarRecipes(meal) {
+                // Show loading state for similar recipes
+                similarRecipesContainer.innerHTML = `
+                    <div class="col-span-3 flex justify-center py-8">
+                        <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-orange-500"></div>
+                    </div>
+                `;
+                
+                // First, try to get recipes from the same category
+                fetch(`https://www.themealdb.com/api/json/v1/1/filter.php?c=${meal.strCategory}`)
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.meals) {
+                            // Filter out the current meal
+                            const similar = data.meals.filter(m => m.idMeal !== meal.idMeal);
+                            
+                            // Get up to 3 random similar meals
+                            const randomSimilar = [];
+                            const maxSimilar = Math.min(3, similar.length);
+                            
+                            for (let i = 0; i < maxSimilar; i++) {
+                                const randomIndex = Math.floor(Math.random() * similar.length);
+                                randomSimilar.push(similar[randomIndex]);
+                                similar.splice(randomIndex, 1);
+                            }
+                            
+                            // Display similar recipes
+                            if (randomSimilar.length > 0) {
+                                displaySimilarRecipes(randomSimilar);
+                                similarRecipesSection.classList.remove('hidden');
+                            } else {
+                                similarRecipesSection.classList.add('hidden');
+                            }
+                        } else {
+                            similarRecipesSection.classList.add('hidden');
+                        }
+                    })
+                    .catch(error => {
+                        console.error('Error fetching similar recipes:', error);
+                        similarRecipesSection.classList.add('hidden');
+                    });
+            }
+            
+            // Function to display similar recipes
+            function displaySimilarRecipes(meals) {
+                similarRecipesContainer.innerHTML = '';
+                
+                meals.forEach(meal => {
+                    const mealCard = document.createElement('div');
+                    mealCard.className = 'bg-white rounded-lg shadow-md overflow-hidden cursor-pointer similar-recipe';
+                    mealCard.setAttribute('data-id', meal.idMeal);
+                    mealCard.innerHTML = `
+                        <img src="${meal.strMealThumb}" alt="${meal.strMeal}" class="w-full h-40 object-cover">
+                        <div class="p-4">
+                            <h3 class="font-semibold text-lg mb-2">${meal.strMeal}</h3>
+                        </div>
+                    `;
+                    similarRecipesContainer.appendChild(mealCard);
+                });
+                
+                // Add event listeners to similar recipes
+                document.querySelectorAll('.similar-recipe').forEach(card => {
+                    card.addEventListener('click', (e) => {
+                        const mealId = e.currentTarget.getAttribute('data-id');
+                        fetch(`https://www.themealdb.com/api/json/v1/1/lookup.php?i=${mealId}`)
+                            .then(response => response.json())
+                            .then(data => {
+                                displayMeal(data.meals[0]);
+                                // Scroll to top
+                                window.scrollTo({ top: 0, behavior: 'smooth' });
+                            })
+                            .catch(error => handleError(error));
+                    });
+                });
+            }
+            
+            // Function to handle errors
+            function handleError(error) {
+                console.error('Error fetching meal:', error);
+                mealContainer.innerHTML = `
+                    <div class="p-8 text-center">
+                        <i class="fas fa-exclamation-triangle text-4xl text-red-500 mb-4"></i>
+                        <h3 class="text-xl font-semibold mb-2">Oops! Something went wrong</h3>
+                        <p class="text-gray-600">We couldn't fetch a recipe. Please try again.</p>
+                    </div>
+                `;
+                similarRecipesSection.classList.add('hidden');
+            }
+        });
+    </script>
+</body>
+</html>
